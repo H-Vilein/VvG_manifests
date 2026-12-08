@@ -1,1 +1,36 @@
+name: IIIF volgorde
 
+on:
+  workflow_dispatch:          # handmatig starten, voor de test
+  schedule:
+    - cron: "0 3 * * *"       # dagelijks 03:00 UTC (04:00 of 05:00 in Nederland)
+
+permissions:
+  contents: read
+
+jobs:
+  verwerk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120      # voorkomt dat een vastgelopen run je minuten opmaakt
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: iiif-cache-${{ github.run_id }}
+          restore-keys: iiif-cache-
+
+      - run: python iiif_volgorde.py config.yaml uitvoer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: volgorde-${{ github.run_id }}
+          path: uitvoer/volgorde.csv
+          retention-days: 14
