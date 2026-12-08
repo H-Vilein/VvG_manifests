@@ -11,7 +11,7 @@ permissions:
 jobs:
   verwerk:
     runs-on: ubuntu-latest
-    timeout-minutes: 120      # voorkomt dat een vastgelopen run je minuten opmaakt
+    timeout-minutes: 360      # voorkomt dat een vastgelopen run je minuten opmaakt
     steps:
       - uses: actions/checkout@v4
 
