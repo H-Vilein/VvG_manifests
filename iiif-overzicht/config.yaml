@@ -1,1 +1,6 @@
-
+pauze_seconden: 0.5
+max_leeftijd_dagen: 7
+cache_map: cache
+endpoints:
+  - naam: Nederlands Tegelmuseum
+    url: https://eu.api.kleksi.com/apps/qn91vx/datasets/default/sparql?query
