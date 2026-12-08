@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Per SPARQL-endpoint: CreativeWork -> IIIF Presentation 3 manifest -> volgorde van afbeeldingen.
 
-Manifesten worden gecachet. Met ETag / Last-Modified vraagt het script alleen of een manifest
-is gewijzigd (304 = ongewijzigd). Zonder die headers wordt een manifest pas na max_leeftijd_dagen
-opnieuw opgehaald.
+Werking per CreativeWork:
+- Is sdDatePublished gelijk aan de gecachete datum, dan wordt het manifest niet opgevraagd.
+- Anders vraagt het script met ETag / Last-Modified of het manifest is gewijzigd (304 = ongewijzigd).
+- Elk manifest wordt één dag per week zonder datumcontrole gecontroleerd (wekelijkse spreiding),
+  zodat wijzigingen die niet in sdDatePublished terugkomen toch worden opgepikt.
+- Manifesten zonder validators worden pas na max_leeftijd_dagen opnieuw opgehaald.
 
 Gebruik:  python iiif_volgorde.py config.yaml uitvoer/
 Vereist:  pip install requests pyyaml
@@ -12,8 +15,10 @@ import csv
 import hashlib
 import json
 import sys
+import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -26,13 +31,14 @@ CACHE_VERSIE = 1
 # ORDER BY is nodig zodat de paging stabiel is.
 QUERY = """
 PREFIX schema: <https://schema.org/>
-SELECT ?cw ?identifier ?naam ?manifest WHERE {
+SELECT ?cw ?identifier ?naam ?manifest ?datum WHERE {
   ?cw a schema:CreativeWork ;
       schema:associatedMedia ?manifest .
   ?manifest schema:encodingFormat ?fmt .
   FILTER(CONTAINS(STR(?fmt), "iiif.io/api/presentation/3"))
   OPTIONAL { ?cw schema:identifier ?identifier }
   OPTIONAL { ?cw schema:name ?naam }
+  OPTIONAL { ?cw schema:sdDatePublished ?datum }
 }
 ORDER BY ?cw ?manifest
 """
@@ -41,6 +47,16 @@ PAGE = 1000
 HEADERS = {"Accept": "application/ld+json, application/json;q=0.9"}
 FIELDS = ["endpoint", "creativework", "identifier", "naam", "manifest",
           "status", "bron", "volgnummer", "canvas_label", "canvas_id", "afbeelding"]
+
+_lokaal = threading.local()
+
+
+def sessie():
+    """requests.Session is niet gegarandeerd thread-safe: één sessie per thread."""
+    if not hasattr(_lokaal, "s"):
+        _lokaal.s = requests.Session()
+        _lokaal.s.headers.update(HEADERS)
+    return _lokaal.s
 
 
 def sparql_rijen(endpoint, session):
@@ -91,7 +107,13 @@ def canvases_in_volgorde(manifest):
     return resultaat
 
 
-def haal_canvases(url, session, cache_dir, max_dagen):
+def hoort_bij_sweep(url):
+    """True voor het deel van de manifesten dat vandaag zonder datumcontrole wordt gecontroleerd."""
+    getal = int(hashlib.sha256(url.encode()).hexdigest(), 16)
+    return getal % 7 == date.today().toordinal() % 7
+
+
+def haal_canvases(url, session, cache_dir, max_dagen, datum=None):
     """Geeft (canvases, bron) terug. bron is 'cache', '304' of 'opgehaald'."""
     pad = cache_dir / (hashlib.sha256(url.encode()).hexdigest() + ".json")
     vandaag = date.today()
@@ -103,6 +125,10 @@ def haal_canvases(url, session, cache_dir, max_dagen):
             oud = None
     except (FileNotFoundError, json.JSONDecodeError):
         pass
+
+    # Datum ongewijzigd: het object is niet veranderd, geen HTTP-verzoek nodig.
+    if oud and datum and oud.get("datum") == datum:
+        return oud["canvases"], "cache"
 
     headers = {}
     if oud:
@@ -119,6 +145,7 @@ def haal_canvases(url, session, cache_dir, max_dagen):
         if not oud:
             raise ValueError("304 zonder cache-entry")
         oud["gecontroleerd"] = vandaag.isoformat()
+        oud["datum"] = datum
         pad.write_text(json.dumps(oud), encoding="utf-8")
         return oud["canvases"], "304"
 
@@ -126,12 +153,28 @@ def haal_canvases(url, session, cache_dir, max_dagen):
     canvases = canvases_in_volgorde(r.json())
     pad.write_text(json.dumps({
         "versie": CACHE_VERSIE,
+        "datum": datum,
         "etag": r.headers.get("ETag"),
         "last_modified": r.headers.get("Last-Modified"),
         "gecontroleerd": vandaag.isoformat(),
         "canvases": canvases,
     }), encoding="utf-8")
     return canvases, "opgehaald"
+
+
+def verwerk(basis, cache_dir, max_dagen, pauze):
+    """Verwerkt één CreativeWork. Draait in een worker-thread."""
+    forceer = hoort_bij_sweep(basis["manifest"])
+    try:
+        canvases, bron = haal_canvases(basis["manifest"], sessie(), cache_dir, max_dagen,
+                                       datum=None if forceer else basis["datum"])
+        status = "ok" if canvases else "manifest zonder afbeeldingen"
+    except (requests.RequestException, ValueError) as e:
+        canvases, bron, status = [], "fout", f"fout: {e}"
+
+    if bron != "cache":  # alleen na echte HTTP-verzoeken pauzeren
+        time.sleep(pauze)
+    return basis, canvases, bron, status
 
 
 def main(config_pad, uitvoer_map):
@@ -142,9 +185,7 @@ def main(config_pad, uitvoer_map):
     cache_dir.mkdir(parents=True, exist_ok=True)
     max_dagen = config.get("max_leeftijd_dagen", 7)
     pauze = config.get("pauze_seconden", 0.5)
-
-    session = requests.Session()
-    session.headers.update(HEADERS)
+    workers = config.get("workers", 2)
     tel = Counter()
 
     with open(uit / "volgorde.csv", "w", newline="", encoding="utf-8") as f:
@@ -153,33 +194,29 @@ def main(config_pad, uitvoer_map):
         for ep in config["endpoints"]:
             print(f"Endpoint: {ep['naam']}", file=sys.stderr)
             try:
-                rijen = list(sparql_rijen(ep["url"], session))
+                rijen = list(sparql_rijen(ep["url"], sessie()))
             except requests.RequestException as e:
                 writer.writerow({"endpoint": ep["naam"], "status": f"SPARQL-fout: {e}"})
                 continue
 
-            for b in rijen:
-                basis = {
-                    "endpoint": ep["naam"],
-                    "creativework": b["cw"]["value"],
-                    "identifier": b.get("identifier", {}).get("value", ""),
-                    "naam": b.get("naam", {}).get("value", ""),
-                    "manifest": b["manifest"]["value"],
-                }
-                try:
-                    canvases, bron = haal_canvases(basis["manifest"], session, cache_dir, max_dagen)
-                    status = "ok" if canvases else "manifest zonder afbeeldingen"
-                except (requests.RequestException, ValueError) as e:
-                    canvases, bron, status = [], "fout", f"fout: {e}"
+            alle = [{
+                "endpoint": ep["naam"],
+                "creativework": b["cw"]["value"],
+                "identifier": b.get("identifier", {}).get("value", ""),
+                "naam": b.get("naam", {}).get("value", ""),
+                "manifest": b["manifest"]["value"],
+                "datum": b.get("datum", {}).get("value"),
+            } for b in rijen]
 
-                tel[bron] += 1
-                if bron != "cache":  # alleen na echte HTTP-verzoeken pauzeren
-                    time.sleep(pauze)
-
-                if not canvases:
-                    writer.writerow({**basis, "status": status, "bron": bron})
-                for c in canvases:
-                    writer.writerow({**basis, **c, "status": status, "bron": bron})
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                # pool.map behoudt de volgorde, dus de CSV blijft per CreativeWork in orde
+                for basis, canvases, bron, status in pool.map(
+                        lambda x: verwerk(x, cache_dir, max_dagen, pauze), alle):
+                    tel[bron] += 1
+                    if not canvases:
+                        writer.writerow({**basis, "status": status, "bron": bron})
+                    for c in canvases:
+                        writer.writerow({**basis, **c, "status": status, "bron": bron})
 
     print(f"Manifesten: {tel['cache']} uit cache, {tel['304']} ongewijzigd (304), "
           f"{tel['opgehaald']} opnieuw opgehaald, {tel['fout']} fouten", file=sys.stderr)
