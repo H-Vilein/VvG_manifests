@@ -28,8 +28,8 @@ endpoints:
   #- naam: Historische Kring Angeren
   #  url: https://eu.api.kleksi.com/apps/vx4r9n/datasets/default/sparql?query
 
-  #- naam: Historische Kring Bemmel
-  #  url: https://eu.api.kleksi.com/apps/pxpdjx/datasets/default/sparql?query
+  - naam: Historische Kring Bemmel Ressen Haalderen
+    url: https://eu.api.kleksi.com/apps/pxpdjx/datasets/default/sparql?query
 
   #- naam: Historische Kring Gente
   #  url: https://eu.api.kleksi.com/apps/6na8vx/datasets/default/sparql?query
@@ -43,7 +43,7 @@ endpoints:
   #- naam: Historische Vereniging Oud-Bennekom
   #  url: https://eu.api.kleksi.com/apps/9nwpvb/datasets/default/sparql?query
 
-  #- naam: Historische Vereniging Voorst (voorheen Oudheidkundige Kring Voorst)
+  #- naam: Historische Vereniging Voorst
   #  url: https://eu.api.kleksi.com/apps/qx3w1n/datasets/default/sparql?query
 
   - naam: Kijk en Luistermuseum
@@ -52,8 +52,8 @@ endpoints:
   #- naam: Museum Het Pakhuis
   #  url: https://eu.api.kleksi.com/apps/3xeayn/datasets/default/sparql?query
 
-  #- naam: Museum Lunteren (voorheen Vereniging Museum Lunteren)
-  #  url: https://eu.api.kleksi.com/apps/vn5y8b/datasets/default/sparql?query
+  - naam: Museum Lunteren
+    url: https://eu.api.kleksi.com/apps/vn5y8b/datasets/default/sparql?query
 
   #- naam: Museum Nijkerk
   #  url: https://eu.api.kleksi.com/apps/wn2p0b/datasets/default/sparql?query
@@ -97,8 +97,8 @@ endpoints:
   #- naam: Pluimveemuseum
   #  url: https://eu.api.kleksi.com/apps/lxvwjb/datasets/default/sparql?query
 
-  #- naam: Stadskasteel Zaltbommel
-  #  url: https://eu.api.kleksi.com/apps/8xyl0n/datasets/default/sparql?query
+  - naam: Stadskasteel Zaltbommel
+    url: https://eu.api.kleksi.com/apps/8xyl0n/datasets/default/sparql?query
 
   #- naam: Stadsmuseum Doetinchem
   #  url: https://eu.api.kleksi.com/apps/3blw4x/datasets/default/sparql?query
@@ -112,8 +112,8 @@ endpoints:
   #- naam: Stichting Historische Kring Angeren
   #  url: https://eu.api.kleksi.com/apps/vx4r9n/datasets/default/sparql?query
 
-  #- naam: Stichting Kunst in de Publieke Ruimte Arnhem
-  #  url: https://eu.api.kleksi.com/apps/qn3r1n/datasets/default/sparql?query
+  - naam: Stichting Kunst in de Publieke Ruimte Arnhem
+    url: https://eu.api.kleksi.com/apps/qn3r1n/datasets/default/sparql?query
 
   #- naam: Streekmuseum De Roode Tooren
   #  url: https://eu.api.kleksi.com/apps/0x7zrb/datasets/default/sparql?query
