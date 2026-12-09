@@ -14,6 +14,7 @@ Vereist:  pip install requests pyyaml
 import csv
 import hashlib
 import json
+import re
 import sys
 import threading
 import time
@@ -45,8 +46,7 @@ ORDER BY ?cw ?manifest
 
 PAGE = 1000
 HEADERS = {"Accept": "application/ld+json, application/json;q=0.9"}
-FIELDS = ["endpoint", "creativework", "identifier", "naam", "manifest",
-          "status", "bron", "volgnummer", "canvas_label", "canvas_id", "afbeelding"]
+FIELDS = ["endpoint", "creativework", "manifest", "volgnummer", "baseURL", "status", "bron"]
 
 _lokaal = threading.local()
 
@@ -177,6 +177,13 @@ def verwerk(basis, cache_dir, max_dagen, pauze):
     return basis, canvases, bron, status
 
 
+def baseurl(afbeelding):
+    """IIIF-image-basis-URL: de afbeeldings-URL zonder /full/{size}/{rotation}/{quality}.{format}."""
+    if not afbeelding:
+        return ""
+    return re.sub(r"/full/[^/]+/[^/]+/[^/]+$", "", afbeelding)
+
+
 def main(config_pad, uitvoer_map):
     config = yaml.safe_load(Path(config_pad).read_text(encoding="utf-8"))
     uit = Path(uitvoer_map)
@@ -216,7 +223,11 @@ def main(config_pad, uitvoer_map):
                     if not canvases:
                         writer.writerow({**basis, "status": status, "bron": bron})
                     for c in canvases:
-                        writer.writerow({**basis, **c, "status": status, "bron": bron})
+                        writer.writerow({**basis,
+                                         "volgnummer": c["volgnummer"],
+                                         "baseURL": baseurl(c["afbeelding"]),
+                                         "status": status,
+                                         "bron": bron})
 
     print(f"Manifesten: {tel['cache']} uit cache, {tel['304']} ongewijzigd (304), "
           f"{tel['opgehaald']} opnieuw opgehaald, {tel['fout']} fouten", file=sys.stderr)
