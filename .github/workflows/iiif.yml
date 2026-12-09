@@ -1,17 +1,17 @@
 name: IIIF volgorde
 
 on:
-  workflow_dispatch:          # handmatig starten, voor de test
+  workflow_dispatch:
   schedule:
-    - cron: "0 3 * * *"       # dagelijks 03:00 UTC (04:00 of 05:00 in Nederland)
+    - cron: "0 3 * * *"
 
 permissions:
-  contents: read
+  contents: write            # nodig om de release aan te maken en bij te werken
 
 jobs:
   verwerk:
     runs-on: ubuntu-latest
-    timeout-minutes: 360      # voorkomt dat een vastgelopen run je minuten opmaakt
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
 
@@ -34,3 +34,17 @@ jobs:
           name: volgorde-${{ github.run_id }}
           path: uitvoer/volgorde.csv
           retention-days: 14
+
+      - name: Publiceer vaste release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          regels=$(wc -l < uitvoer/volgorde.csv)
+          if [ "$regels" -le 1 ]; then
+            echo "CSV bevat geen data, niet gepubliceerd"
+            exit 1
+          fi
+          gh release view volgorde-latest >/dev/null 2>&1 || \
+            gh release create volgorde-latest --title "Laatste volgorde-overzicht"
+          gh release edit volgorde-latest --notes "Bijgewerkt: $(date -u '+%Y-%m-%d %H:%M UTC')"
+          gh release upload volgorde-latest uitvoer/volgorde.csv --clobber

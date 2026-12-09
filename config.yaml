@@ -2,6 +2,127 @@ pauze_seconden: 0.5
 max_leeftijd_dagen: 7
 cache_map: cache
 workers: 2
+
 endpoints:
+  #- naam: Anton Pieck Museum
+  #  url: https://eu.api.kleksi.com/apps/8n0oon/datasets/default/sparql?query
+
+  #- naam: Boerderijmuseum de Bovenstreek
+  #  url: https://eu.api.kleksi.com/apps/8no8eb/datasets/default/sparql?query
+
+  #- naam: Collectie Sporterfgoed NOC*NSF
+  #  url: https://eu.api.kleksi.com/apps/qxmzpb/datasets/default/sparql?query
+
+  #- naam: Erfgoedplatform Heumen
+  #  url: https://eu.api.kleksi.com/apps/ybz3en/datasets/default/sparql?query
+
+  - naam: Flipje en Streekmuseum Tiel
+    url: https://eu.api.kleksi.com/apps/vxr37x/datasets/default/sparql?query
+
+  #- naam: Historisch Museum de Tien Malen
+  #  url: https://eu.api.kleksi.com/apps/px8p5n/datasets/default/sparql?query
+
+  - naam: Historisch Museum Tweestromenland
+    url: https://eu.api.kleksi.com/apps/8nopex/datasets/default/sparql?query
+
+  #- naam: Historische Kring Angeren
+  #  url: https://eu.api.kleksi.com/apps/vx4r9n/datasets/default/sparql?query
+
+  #- naam: Historische Kring Bemmel
+  #  url: https://eu.api.kleksi.com/apps/pxpdjx/datasets/default/sparql?query
+
+  #- naam: Historische Kring Gente
+  #  url: https://eu.api.kleksi.com/apps/6na8vx/datasets/default/sparql?query
+
+  #- naam: Historische Kring Midden-Betuwe
+  #  url: https://eu.api.kleksi.com/apps/8njq4x/datasets/default/sparql?query
+
+  #- naam: Historische Kring Westervoort
+  #  url: https://eu.api.kleksi.com/apps/8x01ob/datasets/default/sparql?query
+
+  #- naam: Historische Vereniging Oud-Bennekom
+  #  url: https://eu.api.kleksi.com/apps/9nwpvb/datasets/default/sparql?query
+
+  #- naam: Historische Vereniging Voorst (voorheen Oudheidkundige Kring Voorst)
+  #  url: https://eu.api.kleksi.com/apps/qx3w1n/datasets/default/sparql?query
+
+  - naam: Kijk en Luistermuseum
+    url: https://eu.api.kleksi.com/apps/qb9dvn/datasets/default/sparql?query
+
+  #- naam: Museum Het Pakhuis
+  #  url: https://eu.api.kleksi.com/apps/3xeayn/datasets/default/sparql?query
+
+  #- naam: Museum Lunteren (voorheen Vereniging Museum Lunteren)
+  #  url: https://eu.api.kleksi.com/apps/vn5y8b/datasets/default/sparql?query
+
+  #- naam: Museum Nijkerk
+  #  url: https://eu.api.kleksi.com/apps/wn2p0b/datasets/default/sparql?query
+
+  #- naam: Museum Oene
+  #  url: https://eu.api.kleksi.com/apps/yxzreb/datasets/default/sparql?query
+
+  #- naam: Museum Smedekinck
+  #  url: https://eu.api.kleksi.com/apps/8b0rob/datasets/default/sparql?query
+
+  #- naam: Museum STAAL
+  #  url: https://eu.api.kleksi.com/apps/lbvzjn/datasets/default/sparql?query
+
+  #- naam: Museum Villa Mondriaan
+  #  url: https://eu.api.kleksi.com/apps/3xl44b/datasets/default/sparql?query
+
+  #- naam: Museumpark Orientalis
+  #  url: https://eu.api.kleksi.com/apps/vb5d8x/datasets/default/sparql?query
+
+  #- naam: Nationaal Museum Tachtigjarige Oorlog
+  #  url: https://eu.api.kleksi.com/apps/zngv6n/datasets/default/sparql?query
+
+  #- naam: Nationaal Onderduikmuseum (Aaltense Musea)
+  #  url: https://eu.api.kleksi.com/apps/ox6edn/datasets/default/sparql?query
+
   - naam: Nederlands Tegelmuseum
     url: https://eu.api.kleksi.com/apps/qn91vx/datasets/default/sparql?query
+
+  - naam: Noord-Veluws Museum
+    url: https://eu.api.kleksi.com/apps/zxgp6x/datasets/default/sparql?query
+
+  #- naam: Openbaar Vervoer & Speelgoed Museum
+  #  url: https://eu.api.kleksi.com/apps/0b78rn/datasets/default/sparql?query
+
+  #- naam: Oudheidkundige Kring Rheden – Rozendaal
+  #  url: https://eu.api.kleksi.com/apps/8ndrgb/datasets/default/sparql?query
+
+  #- naam: Oudheidkundige Vereniging Didam
+  #  url: https://eu.api.kleksi.com/apps/9nw9vx/datasets/default/sparql?query
+
+  #- naam: Pluimveemuseum
+  #  url: https://eu.api.kleksi.com/apps/lxvwjb/datasets/default/sparql?query
+
+  #- naam: Stadskasteel Zaltbommel
+  #  url: https://eu.api.kleksi.com/apps/8xyl0n/datasets/default/sparql?query
+
+  #- naam: Stadsmuseum Doetinchem
+  #  url: https://eu.api.kleksi.com/apps/3blw4x/datasets/default/sparql?query
+
+  #- naam: Stichting Buurderij De Lage Hof
+  #  url: https://eu.api.kleksi.com/apps/8bd8gn/datasets/default/sparql?query
+
+  #- naam: Stichting Erfgoed Meubelfabriek LOV
+  #  url: https://eu.api.kleksi.com/apps/vbrv7n/datasets/default/sparql?query
+
+  #- naam: Stichting Historische Kring Angeren
+  #  url: https://eu.api.kleksi.com/apps/vx4r9n/datasets/default/sparql?query
+
+  #- naam: Stichting Kunst in de Publieke Ruimte Arnhem
+  #  url: https://eu.api.kleksi.com/apps/qn3r1n/datasets/default/sparql?query
+
+  #- naam: Streekmuseum De Roode Tooren
+  #  url: https://eu.api.kleksi.com/apps/0x7zrb/datasets/default/sparql?query
+
+  #- naam: Tempel|Kerk Museum Elst
+  #  url: https://eu.api.kleksi.com/apps/qnmwpx/datasets/default/sparql?query
+
+  #- naam: Veluws Museum Hagedoorns Plaatse
+  #  url: https://eu.api.kleksi.com/apps/zbg06x/datasets/default/sparql?query
+
+  #- naam: Voerman Stadsmuseum Hattem
+  #  url: https://eu.api.kleksi.com/apps/8bjj4b/datasets/default/sparql?query
