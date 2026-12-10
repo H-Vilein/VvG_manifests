@@ -32,19 +32,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: volgorde-${{ github.run_id }}
-          path: uitvoer/volgorde.csv
+          path: uitvoer/*.csv
           retention-days: 14
 
-      - name: Publiceer vaste release
+      - name: Publiceer vaste releases per endpoint
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          regels=$(wc -l < uitvoer/volgorde.csv)
-          if [ "$regels" -le 1 ]; then
-            echo "CSV bevat geen data, niet gepubliceerd"
+          gh release view volgorde-latest >/dev/null 2>&1 || \
+            gh release create volgorde-latest --title "Laatste volgorde-overzichten"
+          gh release edit volgorde-latest --notes "Bijgewerkt: $(date -u '+%Y-%m-%d %H:%M UTC')"
+
+          gepubliceerd=0
+          for f in uitvoer/*.csv; do
+            regels=$(wc -l < "$f")
+            if [ "$regels" -le 1 ]; then
+              echo "$f bevat geen data, overgeslagen"
+              continue
+            fi
+            gh release upload volgorde-latest "$f" --clobber
+            gepubliceerd=$((gepubliceerd + 1))
+          done
+
+          if [ "$gepubliceerd" -eq 0 ]; then
+            echo "Geen enkele CSV bevat data"
             exit 1
           fi
-          gh release view volgorde-latest >/dev/null 2>&1 || \
-            gh release create volgorde-latest --title "Laatste volgorde-overzicht"
-          gh release edit volgorde-latest --notes "Bijgewerkt: $(date -u '+%Y-%m-%d %H:%M UTC')"
-          gh release upload volgorde-latest uitvoer/volgorde.csv --clobber
