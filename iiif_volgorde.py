@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Per SPARQL-endpoint: CreativeWork -> IIIF Presentation 3 manifest -> volgorde van afbeeldingen.
 
+Er komt één CSV per endpoint. De bestandsnaam komt uit 'bestand' in de config, of anders uit 'naam'.
+
 Werking per CreativeWork:
 - Is sdDatePublished gelijk aan de gecachete datum, dan wordt het manifest niet opgevraagd.
 - Anders vraagt het script met ETag / Last-Modified of het manifest is gewijzigd (304 = ongewijzigd).
-- Elk manifest wordt één dag per week zonder datumcontrole gecontroleerd (wekelijkse spreiding),
-  zodat wijzigingen die niet in sdDatePublished terugkomen toch worden opgepikt.
+- Elk manifest wordt één dag per week zonder datumcontrole gecontroleerd (wekelijkse spreiding).
 - Manifesten zonder validators worden pas na max_leeftijd_dagen opnieuw opgehaald.
 
 Gebruik:  python iiif_volgorde.py config.yaml uitvoer/
@@ -18,6 +19,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -107,14 +109,25 @@ def canvases_in_volgorde(manifest):
     return resultaat
 
 
+def baseurl(afbeelding):
+    """IIIF-image-basis-URL: de afbeeldings-URL zonder /full/{size}/{rotation}/{quality}.{format}."""
+    if not afbeelding:
+        return ""
+    return re.sub(r"/full/[^/]+/[^/]+/[^/]+$", "", afbeelding)
+
+
 def hoort_bij_sweep(url):
     """True voor het deel van de manifesten dat vandaag zonder datumcontrole wordt gecontroleerd."""
     getal = int(hashlib.sha256(url.encode()).hexdigest(), 16)
     return getal % 7 == date.today().toordinal() % 7
 
 
-def haal_canvases(url, session, cache_dir, max_dagen, datum=None):
-    """Geeft (canvases, bron) terug. bron is 'cache', '304' of 'opgehaald'."""
+def haal_canvases(url, session, cache_dir, max_dagen, datum=None, forceer=False):
+    """Geeft (canvases, bron) terug. bron is 'cache', '304' of 'opgehaald'.
+
+    forceer=True slaat de datumcontrole over (wekelijkse spreiding). De opgeslagen datum
+    blijft wel de echte datum, zodat de datumcontrole de dag erna weer werkt.
+    """
     pad = cache_dir / (hashlib.sha256(url.encode()).hexdigest() + ".json")
     vandaag = date.today()
 
@@ -127,7 +140,7 @@ def haal_canvases(url, session, cache_dir, max_dagen, datum=None):
         pass
 
     # Datum ongewijzigd: het object is niet veranderd, geen HTTP-verzoek nodig.
-    if oud and datum and oud.get("datum") == datum:
+    if oud and datum and not forceer and oud.get("datum") == datum:
         return oud["canvases"], "cache"
 
     headers = {}
@@ -164,10 +177,10 @@ def haal_canvases(url, session, cache_dir, max_dagen, datum=None):
 
 def verwerk(basis, cache_dir, max_dagen, pauze):
     """Verwerkt één CreativeWork. Draait in een worker-thread."""
-    forceer = hoort_bij_sweep(basis["manifest"])
     try:
         canvases, bron = haal_canvases(basis["manifest"], sessie(), cache_dir, max_dagen,
-                                       datum=None if forceer else basis["datum"])
+                                       datum=basis["datum"],
+                                       forceer=hoort_bij_sweep(basis["manifest"]))
         status = "ok" if canvases else "manifest zonder afbeeldingen"
     except (requests.RequestException, ValueError) as e:
         canvases, bron, status = [], "fout", f"fout: {e}"
@@ -177,11 +190,12 @@ def verwerk(basis, cache_dir, max_dagen, pauze):
     return basis, canvases, bron, status
 
 
-def baseurl(afbeelding):
-    """IIIF-image-basis-URL: de afbeeldings-URL zonder /full/{size}/{rotation}/{quality}.{format}."""
-    if not afbeelding:
-        return ""
-    return re.sub(r"/full/[^/]+/[^/]+/[^/]+$", "", afbeelding)
+def bestandsnaam(ep):
+    """Bestandsnaam per endpoint: expliciet via 'bestand', anders afgeleid van 'naam'."""
+    if ep.get("bestand"):
+        return ep["bestand"]
+    schoon = unicodedata.normalize("NFKD", ep["naam"]).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", schoon.lower()).strip("-") or "endpoint"
 
 
 def main(config_pad, uitvoer_map):
@@ -193,17 +207,24 @@ def main(config_pad, uitvoer_map):
     max_dagen = config.get("max_leeftijd_dagen", 7)
     pauze = config.get("pauze_seconden", 0.5)
     workers = config.get("workers", 2)
-    tel = Counter()
 
-    with open(uit / "volgorde.csv", "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
-        writer.writeheader()
-        for ep in config["endpoints"]:
-            print(f"Endpoint: {ep['naam']}", file=sys.stderr)
+    namen = [bestandsnaam(ep) for ep in config["endpoints"]]
+    if len(set(namen)) != len(namen):
+        raise ValueError(f"Dubbele bestandsnamen in de config: {namen}")
+
+    for ep, naam in zip(config["endpoints"], namen):
+        tel = Counter()
+        pad = uit / f"{naam}.csv"
+        print(f"Endpoint: {ep['naam']} -> {pad}", file=sys.stderr)
+
+        with open(pad, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
+            writer.writeheader()
             try:
                 rijen = list(sparql_rijen(ep["url"], sessie()))
             except requests.RequestException as e:
                 writer.writerow({"endpoint": ep["naam"], "status": f"SPARQL-fout: {e}"})
+                print(f"  SPARQL-fout: {e}", file=sys.stderr)
                 continue
 
             alle = [{
@@ -229,9 +250,10 @@ def main(config_pad, uitvoer_map):
                                          "status": status,
                                          "bron": bron})
 
-    print(f"Manifesten: {tel['cache']} uit cache, {tel['304']} ongewijzigd (304), "
-          f"{tel['opgehaald']} opnieuw opgehaald, {tel['fout']} fouten", file=sys.stderr)
-    print(f"Klaar: {uit / 'volgorde.csv'}", file=sys.stderr)
+        print(f"  Manifesten: {tel['cache']} uit cache, {tel['304']} ongewijzigd (304), "
+              f"{tel['opgehaald']} opnieuw opgehaald, {tel['fout']} fouten", file=sys.stderr)
+
+    print(f"Klaar: {uit}", file=sys.stderr)
 
 
 if __name__ == "__main__":
