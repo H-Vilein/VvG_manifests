@@ -1,48 +1,48 @@
 name: IIIF volgorde
-
+ 
 on:
   workflow_dispatch:
   schedule:
     - cron: "0 3 * * *"
-
+ 
 permissions:
   contents: write            # nodig om de release aan te maken en bij te werken
-
+ 
 jobs:
   verwerk:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-
+ 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
+ 
       - run: pip install -r requirements.txt
-
+ 
       - uses: actions/cache@v4
         with:
           path: cache
           key: iiif-cache-${{ github.run_id }}
           restore-keys: iiif-cache-
-
+ 
       - run: python iiif_volgorde.py config.yaml uitvoer
-
+ 
       - uses: actions/upload-artifact@v4
         with:
           name: volgorde-${{ github.run_id }}
-          path: uitvoer/*.csv
+          path: uitvoer/*
           retention-days: 14
-
-      - name: Publiceer vaste releases per endpoint
+ 
+      - name: Publiceer vaste releases per endpoint (CSV en Turtle)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view volgorde-latest >/dev/null 2>&1 || \
             gh release create volgorde-latest --title "Laatste volgorde-overzichten"
           gh release edit volgorde-latest --notes "Bijgewerkt: $(date -u '+%Y-%m-%d %H:%M UTC')"
-
+ 
           gepubliceerd=0
           for f in uitvoer/*.csv; do
             regels=$(wc -l < "$f")
@@ -51,10 +51,13 @@ jobs:
               continue
             fi
             gh release upload volgorde-latest "$f" --clobber
+            ttl="${f%.csv}.ttl"
+            [ -f "$ttl" ] && gh release upload volgorde-latest "$ttl" --clobber
             gepubliceerd=$((gepubliceerd + 1))
           done
-
+ 
           if [ "$gepubliceerd" -eq 0 ]; then
             echo "Geen enkele CSV bevat data"
             exit 1
           fi
+ 
